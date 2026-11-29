@@ -4,6 +4,7 @@ from contextlib import closing
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
@@ -15,7 +16,7 @@ from CRUD.categoria import actualizar_categoria, crear_categoria, eliminar_categ
 from CRUD.cliente import actualizar_cliente, crear_cliente, eliminar_cliente, listar_clientes
 from CRUD.conexion import crear_motor
 from CRUD.equipo import actualizar_equipo, crear_equipo, eliminar_equipo, listar_equipos, obtener_equipo
-from datos_ejemplo import generar_base_ejemplo
+from datos_ejemplo import cargar_datos_ejemplo, generar_base_ejemplo
 from modelos import Equipo, EquipoEntrenamiento, EquipoProteccion
 from reportes import (
     arriendos_por_categoria, equipos_mas_arrendados,
@@ -171,6 +172,21 @@ class PruebasSistema(unittest.TestCase):
             self.assertEqual(len(listar_arriendos(sesion, estado="DEVUELTO")), 4)
             self.comprobar_grafico(graficar_arriendos_por_categoria, arriendos_por_categoria(sesion), [4, 3, 1, 0])
             self.comprobar_grafico(graficar_equipos_mas_arrendados, equipos_mas_arrendados(sesion), [3, 2, 1, 1, 1])
+
+    def test_carga_ejemplo_protege_datos_y_revierte_cargas_incompletas(self):
+        with patch("datos_ejemplo.crear_equipo", side_effect=ErrorValidacion("Fallo de prueba")):
+            with self.assertRaisesRegex(ErrorValidacion, "Fallo de prueba"):
+                cargar_datos_ejemplo(self.motor)
+
+        with Session(self.motor) as sesion:
+            self.assertEqual(listar_categorias(sesion), [])
+            crear_categoria(sesion, "Categoría manual")
+
+        with self.assertRaisesRegex(ErrorValidacion, "vacía"):
+            cargar_datos_ejemplo(self.motor)
+        with Session(self.motor) as sesion:
+            self.assertEqual([c.nombre for c in listar_categorias(sesion)], ["Categoría manual"])
+            self.assertEqual(listar_arriendos(sesion), [])
 
     @staticmethod
     def arrendar(sesion, equipo_id, cliente_id, cantidad):

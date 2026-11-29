@@ -56,4 +56,4 @@ class VistaReportes(ttk.Frame):
         ):
             graficar(lienzo.figure, filas)
             area.itemconfigure(ventana, height=max(340, 90 + 26 * len(filas)))
-            lienzo.draw_idle()
+            lienzo.draw()

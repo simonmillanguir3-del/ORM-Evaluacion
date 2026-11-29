@@ -12,6 +12,18 @@ python main.py
 
 La aplicación crea `arriendos.db` en la raíz del proyecto cuando se abre por primera vez. Las siguientes sesiones reutilizan esa base.
 
+### Modo presentación
+
+En la ventana principal, pulsa **Cargar datos de ejemplo** para abrir una presentación con el catálogo y los reportes llenos. Si quieres mostrar primero las pestañas vacías, pulsa **Presentación vacía** y después **Cargar datos de ejemplo**. Usa **Volver a mis datos** para regresar a la base guardada.
+
+También puedes comenzar directamente en una presentación vacía desde la terminal.
+
+```sh
+python main.py --demo
+```
+
+La presentación usa una base en memoria que se descarta al volver a tus datos o cerrar la ventana. El botón de carga se desactiva después de usarlo. Si ingresaste registros manualmente, abre una presentación vacía para cargar los ejemplos. Para demostrar la persistencia, usa `python main.py --base demostracion.db`.
+
 ### Base de ejemplo
 
 ```sh
@@ -20,14 +32,6 @@ python main.py --base arriendos-ejemplo.db
 ```
 
 El generador crea una base independiente con cuatro categorías, cinco equipos, tres clientes ficticios y ocho operaciones de arriendo. Incluye arriendos activos y devueltos y una categoría sin operaciones. El generador pide una ruta diferente si el archivo de destino ya existe. Usa `--base otra-ruta.db` en ambos comandos para trabajar con otro archivo.
-
-## Cómo estudiar el código
-
-1. Empieza por `main.py` para ver cómo se abre la base y se conectan las pestañas. `interfaz/panel.py` concentra los formularios, la tabla y los mensajes que comparten las vistas de gestión.
-2. Sigue un arriendo desde `interfaz/arriendos.py` a `CRUD/arriendo.py`. Las operaciones de escritura usan `transaccion` de `CRUD/_comun.py` para confirmar o revertir juntos el arriendo y su cambio de stock.
-3. Abre `modelos.py` para ubicar las entidades y sus relaciones. Para seguir la creación de un equipo, pasa de `CRUD/equipo.py` a `CRUD/fabrica_equipo.py` y vuelve a las clases concretas en `modelos.py`.
-4. Revisa `reportes.py` para ver las consultas agregadas y el dibujo de barras. `interfaz/reportes.py` incrusta las figuras en Tkinter.
-5. Usa `tests/test_sistema.py` y `tests/test_interfaz.py` para comprobar cómo se comporta el sistema con datos válidos y qué sucede cuando rechaza una operación.
 
 ## Modelo persistente
 
@@ -67,7 +71,7 @@ SQLAlchemy guarda los tipos en la tabla `equipos` y reconstruye la clase corresp
 
 ## Capturas de la aplicación
 
-Las capturas se tomaron con la base de ejemplo generada por el proyecto.
+Las capturas muestran el modo presentación después de cargar los datos de ejemplo.
 
 ![Catálogo y tipos de equipamiento](docs/capturas/equipos.png)
 
