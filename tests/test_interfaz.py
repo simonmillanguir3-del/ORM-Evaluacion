@@ -100,12 +100,83 @@ class PruebasInterfaz(unittest.TestCase):
                 lienzo.draw()
                 self.assertEqual([barra.get_width() for barra in lienzo.figure.axes[0].patches], [1])
 
+    def test_presentacion_arranca_vacia_y_carga_ejemplos_una_vez(self):
+        with self.ventana_abierta(modo_demo=True) as ventana:
+            pestanas = self.notebook(ventana)
+            vistas = [pestanas.nametowidget(tab) for tab in pestanas.tabs()]
+            tablas = [vista.tabla for vista in vistas[:4]]
+            reportes = self.seleccionar(pestanas, 4)
+            reportes.recargar()
+            self.assertEqual([len(tabla.get_children()) for tabla in tablas], [0, 0, 0, 0])
+            self.assertFalse(reportes.categorias[2].figure.axes[0].patches)
+
+            cabecera = next(hijo for hijo in ventana.winfo_children()
+                            if isinstance(hijo, ttk.Frame) and hijo.cget("style") == "Cabecera.TFrame")
+            cargar = next(hijo for hijo in cabecera.winfo_children() if isinstance(hijo, ttk.Button))
+            cargar.invoke()
+            self.assertTrue(cargar.instate(["disabled"]))
+            cargar.invoke()
+
+            self.assertEqual([len(tabla.get_children()) for tabla in tablas], [4, 5, 3, 8])
+            for (_, _, lienzo), valores in ((reportes.categorias, [4, 3, 1, 0]),
+                                            (reportes.equipos, [3, 2, 1, 1, 1])):
+                self.assertEqual([barra.get_width() for barra in lienzo.figure.axes[0].patches], valores)
+
+        with self.ventana_abierta(modo_demo=True) as ventana:
+            categorias = self.seleccionar(self.notebook(ventana), 0)
+            self.assertEqual(categorias.tabla.get_children(), ())
+        self.assertFalse(self.ruta.exists())
+
+    def test_cargar_ejemplos_desde_main_conserva_mis_datos(self):
+        with self.ventana_abierta() as ventana:
+            original = self.notebook(ventana)
+            categorias = self.seleccionar(original, 0)
+            categorias.nombre.set("Categoría guardada")
+            categorias.guardar.invoke()
+
+            cabecera = next(hijo for hijo in ventana.winfo_children()
+                            if isinstance(hijo, ttk.Frame) and hijo.cget("style") == "Cabecera.TFrame")
+            botones = {hijo.cget("text"): hijo for hijo in cabecera.winfo_children()
+                       if isinstance(hijo, ttk.Button)}
+            cargar = botones["Cargar datos de ejemplo"]
+            modo = botones["Presentación vacía"]
+            cargar.invoke()
+            ventana.update()
+
+            demo = next(hijo for hijo in ventana.winfo_children()
+                        if isinstance(hijo, ttk.Notebook) and hijo is not original)
+            ejemplos = self.seleccionar(demo, 0)
+            self.assertFalse(original.winfo_manager())
+            self.assertEqual(len(ejemplos.tabla.get_children()), 4)
+            self.assertEqual(modo.cget("text"), "Volver a mis datos")
+
+            modo.invoke()
+            ventana.update()
+            self.assertFalse(demo.winfo_exists())
+            fila, = categorias.tabla.get_children()
+            self.assertEqual(categorias.tabla.set(fila, "nombre"), "Categoría guardada")
+            self.assertFalse(cargar.instate(["disabled"]))
+
+            modo.invoke()
+            ventana.update()
+            demo_vacio = next(hijo for hijo in ventana.winfo_children()
+                              if isinstance(hijo, ttk.Notebook) and hijo is not original)
+            self.assertEqual(self.seleccionar(demo_vacio, 0).tabla.get_children(), ())
+            cargar.invoke()
+            ventana.update()
+            self.assertEqual(len(self.seleccionar(demo_vacio, 0).tabla.get_children()), 4)
+
+        with self.ventana_abierta() as ventana:
+            categorias = self.seleccionar(self.notebook(ventana), 0)
+            fila, = categorias.tabla.get_children()
+            self.assertEqual(categorias.tabla.set(fila, "nombre"), "Categoría guardada")
+
     @contextmanager
-    def ventana_abierta(self):
-        motor = crear_motor(self.ruta)
+    def ventana_abierta(self, *, modo_demo=False):
+        motor = crear_motor(":memory:" if modo_demo else self.ruta)
         try:
             try:
-                ventana = crear_ventana(motor)
+                ventana = crear_ventana(motor, modo_demo=modo_demo)
             except tk.TclError as error:
                 if "display" in str(error):
                     self.skipTest(f"Tkinter requiere un entorno gráfico: {error}")

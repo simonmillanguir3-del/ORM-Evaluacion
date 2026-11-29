@@ -53,7 +53,7 @@ def _graficar_barras(figura, filas, titulo, mensaje_vacio):
 
     etiquetas, cantidades = zip(*filas)
     posiciones = range(len(etiquetas))
-    barras = eje.barh(posiciones, cantidades, color="#287a72", height=0.64)
+    barras = eje.barh(posiciones, cantidades, color="#1959A9", height=0.64)
     eje.set_yticks(posiciones, etiquetas, parse_math=False)
     eje.invert_yaxis()
     eje.set_xlabel("Operaciones de arriendo")

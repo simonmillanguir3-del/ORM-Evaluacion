@@ -3,13 +3,16 @@ from pathlib import Path
 from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from CRUD import ErrorValidacion
 from CRUD.arriendo import crear_arriendo, devolver_arriendo
 from CRUD.categoria import crear_categoria
 from CRUD.cliente import crear_cliente
 from CRUD.conexion import crear_motor
 from CRUD.equipo import crear_equipo
+from modelos import Arriendo, Categoria, Cliente, Equipo
 
 
 def _cargar_catalogo_y_arriendos(sesion):
@@ -43,6 +46,18 @@ def _cargar_catalogo_y_arriendos(sesion):
             devolver_arriendo(sesion, arriendo.id)
 
 
+def cargar_datos_ejemplo(motor):
+    """Carga el catálogo y los arriendos juntos en una base vacía."""
+    with motor.begin() as conexion:
+        # La transacción exterior permite revertir toda la carga si falla un registro.
+        conexion.exec_driver_sql("BEGIN IMMEDIATE")
+        with Session(bind=conexion, join_transaction_mode="create_savepoint") as sesion:
+            tablas = (Categoria, Equipo, Cliente, Arriendo)
+            if any(sesion.scalar(select(modelo.id).limit(1)) is not None for modelo in tablas):
+                raise ErrorValidacion("La base debe estar vacía. Vuelve a abrir el modo presentación.")
+            _cargar_catalogo_y_arriendos(sesion)
+
+
 def generar_base_ejemplo(ruta):
     destino = Path(ruta).resolve()
     if destino.exists():
@@ -52,8 +67,7 @@ def generar_base_ejemplo(ruta):
         temporal = Path(directorio) / "ejemplo.db"
         motor = crear_motor(temporal)
         try:
-            with Session(motor) as sesion:
-                _cargar_catalogo_y_arriendos(sesion)
+            cargar_datos_ejemplo(motor)
         finally:
             motor.dispose()
 
